@@ -257,30 +257,79 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    function handleDownload() {
+    async function handleDownload() {
         if (!currentVideoId) {
-            showError('No video loaded');
+            showError('No video loaded. Please convert a video first.');
             return;
         }
 
-        if (currentDownloadUrl) {
-            const filename = `${(currentVideoTitle || 'video').replace(/[^a-z0-9]/gi, '_').substring(0, 50)}.mp4`;
-            const link = document.createElement('a');
-            link.href = currentDownloadUrl;
-            link.download = filename;
-            link.target = '_blank';
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            showNotification('Download started!', 'success');
-        } else {
-            showError('No download URL available. Check console for API response.');
+        let selectedQuality = '360p';
+        qualityRadios.forEach(radio => {
+            if (radio.checked) selectedQuality = radio.value;
+        });
+
+        downloadBtn.disabled = true;
+        downloadBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Getting fresh link...';
+
+        try {
+            // Fetch a FRESH download URL from API (not using cached one)
+            const apiUrl = `https://${RAPIDAPI_HOST}/youtube/v3/video/details?videoId=${currentVideoId}&urlAccess=normal&renderableFormats=720p%2Chighres&getTranscript=false`;
+            
+            const response = await fetch(apiUrl, {
+                method: 'GET',
+                headers: {
+                    'x-rapidapi-host': RAPIDAPI_HOST,
+                    'x-rapidapi-key': RAPIDAPI_KEY
+                }
+            });
+            
+            const data = await response.json();
+            
+            // Extract fresh download URL for selected quality
+            let downloadUrl = null;
+            
+            if (data.contents && data.contents.length > 0) {
+                const videos = data.contents[0].videos || [];
+                
+                for (const video of videos) {
+                    const label = video.label || '';
+                    if (selectedQuality === '360p' && label.includes('360')) {
+                        downloadUrl = video.url;
+                        break;
+                    }
+                    if (selectedQuality === '720p' && label.includes('720')) {
+                        downloadUrl = video.url;
+                        break;
+                    }
+                    if (selectedQuality === '1080p' && label.includes('1080')) {
+                        downloadUrl = video.url;
+                        break;
+                    }
+                }
+            }
+            
+            if (downloadUrl) {
+                const filename = `${(currentVideoTitle || 'youtube-video').replace(/[^a-z0-9]/gi, '_').substring(0, 50)}_${selectedQuality}.mp4`;
+                
+                // Try to download using anchor tag
+                const link = document.createElement('a');
+                link.href = downloadUrl;
+                link.download = filename;
+                link.target = '_blank';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                
+                showNotification('Download started!', 'success');
+            } else {
+                showError(`No ${selectedQuality} download available. Try a different quality.`);
+            }
+            
+        } catch (error) {
+            console.error('Download error:', error);
+            showError('Failed to get download link. Please try again.');
+        } finally {
+            downloadBtn.disabled = false;
+            downloadBtn.innerHTML = '<i class="fas fa-download"></i> Download MP4';
         }
     }
-
-    convertBtn.addEventListener('click', processConversion);
-    downloadBtn.addEventListener('click', handleDownload);
-    videoUrlInput.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') processConversion();
-    });
-});
