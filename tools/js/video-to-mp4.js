@@ -232,7 +232,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    async function handleDownload() {
+        async function handleDownload() {
         if (!currentVideoId) {
             showError('No video loaded');
             return;
@@ -276,19 +276,23 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             
             if (videoUrl) {
-                // Use your Cloudflare Worker as proxy
-                const proxyUrl = WORKER_URL + '/?url=' + encodeURIComponent(videoUrl);
+                // Create filename with .mp4 extension
+                let baseFilename = (currentVideoTitle || 'youtube-video').replace(/[^a-z0-9]/gi, '_').substring(0, 50);
+                const filename = baseFilename + '_' + selectedQuality + '.mp4';
                 
-                const filename = (currentVideoTitle || 'video').replace(/[^a-z0-9]/gi, '_').substring(0, 50) + '_' + selectedQuality + '.mp4';
+                // Use Cloudflare Worker as proxy with filename parameter
+                const proxyUrl = WORKER_URL + '/?url=' + encodeURIComponent(videoUrl) + '&filename=' + encodeURIComponent(filename);
                 
+                // Create download link
                 const link = document.createElement('a');
                 link.href = proxyUrl;
                 link.download = filename;
+                link.target = '_blank';
                 document.body.appendChild(link);
                 link.click();
                 document.body.removeChild(link);
                 
-                showNotification('Download started!', 'success');
+                showNotification('Download started! File saved as .mp4', 'success');
             } else {
                 showError('No download link found for ' + selectedQuality);
             }
@@ -300,34 +304,3 @@ document.addEventListener('DOMContentLoaded', function() {
             downloadBtn.innerHTML = '<i class="fas fa-download"></i> Download MP4';
         }
     }
-
-    function updateFileSize() {
-        if (resultCard.style.display === 'block') {
-            var selectedQuality = '360p';
-            for (var i = 0; i < qualityRadios.length; i++) {
-                if (qualityRadios[i].checked) {
-                    selectedQuality = qualityRadios[i].value;
-                    break;
-                }
-            }
-            
-            var sizePerMin = selectedQuality === '360p' ? 1.5 : (selectedQuality === '720p' ? 5 : 10);
-            var estSizeMB = (3 * sizePerMin).toFixed(1);
-            fileSize.textContent = 'Estimated size: ~' + estSizeMB + ' MB (' + selectedQuality + ')';
-        }
-    }
-
-    // Event listeners
-    convertBtn.addEventListener('click', processConversion);
-    downloadBtn.addEventListener('click', handleDownload);
-    
-    for (var i = 0; i < qualityRadios.length; i++) {
-        qualityRadios[i].addEventListener('change', updateFileSize);
-    }
-    
-    videoUrlInput.addEventListener('keypress', function(e) {
-        if (e.key === 'Enter') {
-            processConversion();
-        }
-    });
-});
