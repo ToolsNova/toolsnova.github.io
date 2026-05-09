@@ -132,7 +132,6 @@ document.addEventListener('DOMContentLoaded', function() {
             
             const metadata = data.metadata || {};
             
-            // Get download links
             const downloadLinks = {};
             if (data.contents && data.contents.length > 0 && data.contents[0].videos) {
                 const videos = data.contents[0].videos;
@@ -232,7 +231,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-        async function handleDownload() {
+    async function handleDownload() {
         if (!currentVideoId) {
             showError('No video loaded');
             return;
@@ -250,7 +249,6 @@ document.addEventListener('DOMContentLoaded', function() {
         downloadBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Getting link...';
 
         try {
-            // Get fresh download URL from RapidAPI
             const apiUrl = 'https://' + RAPIDAPI_HOST + '/youtube/v3/video/details?videoId=' + currentVideoId + '&urlAccess=normal&renderableFormats=720p%2Chighres&getTranscript=false';
             
             const response = await fetch(apiUrl, {
@@ -276,14 +274,11 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             
             if (videoUrl) {
-                // Create filename with .mp4 extension
                 let baseFilename = (currentVideoTitle || 'youtube-video').replace(/[^a-z0-9]/gi, '_').substring(0, 50);
                 const filename = baseFilename + '_' + selectedQuality + '.mp4';
                 
-                // Use Cloudflare Worker as proxy with filename parameter
                 const proxyUrl = WORKER_URL + '/?url=' + encodeURIComponent(videoUrl) + '&filename=' + encodeURIComponent(filename);
                 
-                // Create download link
                 const link = document.createElement('a');
                 link.href = proxyUrl;
                 link.download = filename;
@@ -304,3 +299,34 @@ document.addEventListener('DOMContentLoaded', function() {
             downloadBtn.innerHTML = '<i class="fas fa-download"></i> Download MP4';
         }
     }
+
+    function updateFileSize() {
+        if (resultCard.style.display === 'block') {
+            var selectedQuality = '360p';
+            for (var i = 0; i < qualityRadios.length; i++) {
+                if (qualityRadios[i].checked) {
+                    selectedQuality = qualityRadios[i].value;
+                    break;
+                }
+            }
+            
+            var sizePerMin = selectedQuality === '360p' ? 1.5 : (selectedQuality === '720p' ? 5 : 10);
+            var estSizeMB = (3 * sizePerMin).toFixed(1);
+            fileSize.textContent = 'Estimated size: ~' + estSizeMB + ' MB (' + selectedQuality + ')';
+        }
+    }
+
+    // Event listeners
+    convertBtn.addEventListener('click', processConversion);
+    downloadBtn.addEventListener('click', handleDownload);
+    
+    for (var i = 0; i < qualityRadios.length; i++) {
+        qualityRadios[i].addEventListener('change', updateFileSize);
+    }
+    
+    videoUrlInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            processConversion();
+        }
+    });
+});
