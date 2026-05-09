@@ -1,4 +1,4 @@
-// ===== YOUTUBE TO MP4 CONVERTER - USING YOUTUBE MEDIA DOWNLOADER API =====
+// ===== YOUTUBE TO MP4 CONVERTER - DIRECT API VERSION (NO WORKER) =====
 
 document.addEventListener('DOMContentLoaded', function() {
     console.log('YouTube to MP4 Converter loaded');
@@ -21,7 +21,7 @@ document.addEventListener('DOMContentLoaded', function() {
     let currentVideoTitle = null;
     let currentDownloadUrl = null;
 
-    // YOUR CORRECT API CREDENTIALS
+    // YOUR API CREDENTIALS
     const RAPIDAPI_KEY = '4b36c31694msh1cdcec0b31dc05bp11f6f8jsn9c48a958e28f';
     const RAPIDAPI_HOST = 'youtube-media-downloader.p.rapidapi.com';
 
@@ -52,7 +52,8 @@ document.addEventListener('DOMContentLoaded', function() {
         }, 5000);
     }
 
-    function showNotification(message, type = 'info') {
+    function showNotification(message, type) {
+        type = type || 'info';
         let notification = document.getElementById('globalNotification');
         if (!notification) {
             notification = document.createElement('div');
@@ -110,13 +111,12 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!seconds) return '--:--';
         const minutes = Math.floor(seconds / 60);
         const remainingSeconds = seconds % 60;
-        return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+        return minutes + ':' + (remainingSeconds < 10 ? '0' : '') + remainingSeconds;
     }
 
-    // Get video info and download URL from the CORRECT API
-    async function getVideoData(videoId, quality = '360p') {
+    // Get video info from the API (no worker)
+    async function getVideoData(videoId) {
         try {
-            // This API endpoint is for downloading videos
             const apiUrl = `https://${RAPIDAPI_HOST}/dl?id=${videoId}`;
             
             console.log('Calling API:', apiUrl);
@@ -124,7 +124,6 @@ document.addEventListener('DOMContentLoaded', function() {
             const response = await fetch(apiUrl, {
                 method: 'GET',
                 headers: {
-                    'Content-Type': 'application/json',
                     'x-rapidapi-host': RAPIDAPI_HOST,
                     'x-rapidapi-key': RAPIDAPI_KEY
                 }
@@ -137,40 +136,16 @@ document.addEventListener('DOMContentLoaded', function() {
             const data = await response.json();
             console.log('API Response:', data);
             
-            // Extract video info and download URL
-            // The response structure may vary - adjust based on actual response
+            // Extract video info
             const videoInfo = {
                 title: data.title || 'YouTube Video',
-                channel: data.author || data.channel || 'YouTube',
+                channel: data.author || 'YouTube',
                 duration: data.duration || 0,
                 thumbnail: data.thumbnail || `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`
             };
             
-            // Get download URL - different qualities may be available
-            let downloadUrl = null;
-            
-            // Check for different quality options in response
-            if (data.link) downloadUrl = data.link;
-            else if (data.url) downloadUrl = data.url;
-            else if (data.downloadUrl) downloadUrl = data.downloadUrl;
-            
-            // If multiple qualities available, select based on quality parameter
-            if (data.formats && Array.isArray(data.formats)) {
-                const qualityMap = {
-                    '360p': ['360', '360p', '18'],
-                    '720p': ['720', '720p', '22'],
-                    '1080p': ['1080', '1080p', '37']
-                };
-                const qualityKeywords = qualityMap[quality] || qualityMap['360p'];
-                
-                for (const format of data.formats) {
-                    const formatQuality = format.quality || format.label || '';
-                    if (qualityKeywords.some(keyword => formatQuality.includes(keyword))) {
-                        downloadUrl = format.url || format.link;
-                        break;
-                    }
-                }
-            }
+            // Get download URL
+            let downloadUrl = data.link || data.url || data.downloadUrl || null;
             
             return {
                 success: true,
@@ -182,29 +157,6 @@ document.addEventListener('DOMContentLoaded', function() {
             console.error('API Error:', error);
             return { success: false, error: error.message };
         }
-    }
-
-    // Fallback to get basic video info if API fails
-    async function getFallbackVideoInfo(videoId) {
-        try {
-            const response = await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${videoId}&format=json`);
-            if (response.ok) {
-                const data = await response.json();
-                return {
-                    title: data.title,
-                    channel: data.author_name,
-                    duration: 0,
-                    thumbnail: `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`
-                };
-            }
-        } catch (error) {}
-        
-        return {
-            title: 'YouTube Video',
-            channel: 'YouTube',
-            duration: 0,
-            thumbnail: `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`
-        };
     }
 
     async function processConversion() {
@@ -234,56 +186,51 @@ document.addEventListener('DOMContentLoaded', function() {
         errorMessage.style.display = 'none';
         
         convertBtn.disabled = true;
-        convertBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+        convertBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
 
         try {
-            // Try to get data from the download API first
-            let videoData = await getVideoData(videoId);
+            const videoData = await getVideoData(videoId);
             
-            let videoInfo;
-            if (videoData.success && videoData.videoInfo) {
-                videoInfo = videoData.videoInfo;
+            if (videoData.success) {
+                currentVideoTitle = videoData.videoInfo.title;
                 currentDownloadUrl = videoData.downloadUrl;
+                
+                videoTitle.textContent = videoData.videoInfo.title.substring(0, 100);
+                videoChannel.textContent = videoData.videoInfo.channel;
+                videoThumbnail.src = videoData.videoInfo.thumbnail;
+                
+                if (videoData.videoInfo.duration) {
+                    videoDuration.textContent = 'Duration: ' + formatDuration(videoData.videoInfo.duration);
+                }
+
+                let selectedQuality = '360p';
+                for (let i = 0; i < qualityRadios.length; i++) {
+                    if (qualityRadios[i].checked) {
+                        selectedQuality = qualityRadios[i].value;
+                        break;
+                    }
+                }
+                
+                const sizePerMin = selectedQuality === '360p' ? 1.5 : (selectedQuality === '720p' ? 5 : 10);
+                const estSizeMB = (3 * sizePerMin).toFixed(1);
+                fileSize.textContent = 'Estimated size: ~' + estSizeMB + ' MB (' + selectedQuality + ')';
+
+                loading.style.display = 'none';
+                resultCard.style.display = 'block';
+                downloadBtn.disabled = false;
+                
                 if (currentDownloadUrl) {
-                    showNotification('✅ Download ready!', 'success');
+                    showNotification('✅ Video ready! Click download.', 'success');
                 } else {
-                    showNotification('⚠️ Video info loaded. Download may open in new tab.', 'info');
+                    showNotification('⚠️ Video loaded. Download will open in new tab.', 'info');
+                }
+                
+                if (window.trackToolUse) {
+                    window.trackToolUse();
                 }
             } else {
-                // Fallback to basic info
-                videoInfo = await getFallbackVideoInfo(videoId);
-                showNotification('⚠️ Basic info loaded. Download may open in new tab.', 'info');
+                throw new Error('No video data');
             }
-            
-            currentVideoTitle = videoInfo.title;
-            
-            videoTitle.textContent = videoInfo.title.substring(0, 100);
-            videoChannel.textContent = videoInfo.channel;
-            videoThumbnail.src = videoInfo.thumbnail;
-            if (videoInfo.duration) {
-                videoDuration.textContent = `Duration: ${formatDuration(videoInfo.duration)}`;
-            }
-
-            let selectedQuality = '360p';
-            for (let i = 0; i < qualityRadios.length; i++) {
-                if (qualityRadios[i].checked) {
-                    selectedQuality = qualityRadios[i].value;
-                    break;
-                }
-            }
-            
-            const sizePerMin = selectedQuality === '360p' ? 1.5 : (selectedQuality === '720p' ? 5 : 10);
-            const estSizeMB = (3 * sizePerMin).toFixed(1);
-            fileSize.textContent = `Estimated size: ~${estSizeMB} MB (${selectedQuality})`;
-
-            loading.style.display = 'none';
-            resultCard.style.display = 'block';
-            downloadBtn.disabled = false;
-
-            if (window.trackToolUse) {
-                window.trackToolUse();
-            }
-
         } catch (error) {
             console.error('Error:', error);
             loading.style.display = 'none';
@@ -300,14 +247,6 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        let selectedQuality = '360p';
-        for (let i = 0; i < qualityRadios.length; i++) {
-            if (qualityRadios[i].checked) {
-                selectedQuality = qualityRadios[i].value;
-                break;
-            }
-        }
-
         downloadBtn.disabled = true;
         downloadBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Preparing...';
 
@@ -316,14 +255,14 @@ document.addEventListener('DOMContentLoaded', function() {
             
             // If no cached URL, fetch fresh from API
             if (!downloadUrl) {
-                const videoData = await getVideoData(currentVideoId, selectedQuality);
+                const videoData = await getVideoData(currentVideoId);
                 downloadUrl = videoData.downloadUrl;
             }
             
             if (downloadUrl) {
-                const filename = `${(currentVideoTitle || 'youtube-video').replace(/[^a-z0-9]/gi, '_').substring(0, 50)}_${selectedQuality}.mp4`;
+                const filename = (currentVideoTitle || 'youtube-video').replace(/[^a-z0-9]/gi, '_').substring(0, 50) + '.mp4';
                 
-                // Create download link
+                // Direct download - NO WORKER
                 const link = document.createElement('a');
                 link.href = downloadUrl;
                 link.download = filename;
@@ -334,8 +273,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 
                 showNotification('Download started!', 'success');
             } else {
-                // Fallback: Open savefrom.net (always works)
-                window.open(`https://en.savefrom.net/1/?url=https://www.youtube.com/watch?v=${currentVideoId}`, '_blank');
+                // Fallback to savefrom.net
+                window.open('https://en.savefrom.net/1/?url=https://www.youtube.com/watch?v=' + currentVideoId, '_blank');
                 showNotification('Download page opened. Click the download button.', 'info');
             }
         } catch (error) {
@@ -359,7 +298,7 @@ document.addEventListener('DOMContentLoaded', function() {
             
             const sizePerMin = selectedQuality === '360p' ? 1.5 : (selectedQuality === '720p' ? 5 : 10);
             const estSizeMB = (3 * sizePerMin).toFixed(1);
-            fileSize.textContent = `Estimated size: ~${estSizeMB} MB (${selectedQuality})`;
+            fileSize.textContent = 'Estimated size: ~' + estSizeMB + ' MB (' + selectedQuality + ')';
         }
     }
 
