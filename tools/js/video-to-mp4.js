@@ -1,4 +1,4 @@
-// ===== YOUTUBE TO MP4 CONVERTER - SIMPLE WORKING VERSION =====
+// ===== YOUTUBE TO MP4 CONVERTER - ULTRA SIMPLE =====
 
 document.addEventListener('DOMContentLoaded', function() {
     console.log('YouTube to MP4 Converter loaded');
@@ -12,15 +12,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const videoChannel = document.getElementById('videoChannel');
     const videoThumbnail = document.getElementById('videoThumbnail');
     const downloadBtn = document.getElementById('downloadBtn');
-    const qualityRadios = document.querySelectorAll('input[name="quality"]');
 
     let currentVideoId = null;
-    let currentVideoTitle = null;
 
     function extractVideoId(url) {
         const patterns = [
             /(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&?/]+)/,
-            /youtube\.com\/embed\/([^/?]+)/,
             /youtube\.com\/shorts\/([^/?]+)/
         ];
         for (let pattern of patterns) {
@@ -28,10 +25,6 @@ document.addEventListener('DOMContentLoaded', function() {
             if (match) return match[1];
         }
         return null;
-    }
-
-    function isValidYouTubeUrl(url) {
-        return extractVideoId(url) !== null;
     }
 
     function showError(message) {
@@ -52,8 +45,9 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        if (!isValidYouTubeUrl(url)) {
-            showError('Invalid YouTube URL. Please check the format.');
+        const videoId = extractVideoId(url);
+        if (!videoId) {
+            showError('Invalid YouTube URL');
             return;
         }
 
@@ -63,22 +57,19 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        const videoId = extractVideoId(url);
         currentVideoId = videoId;
 
         loading.style.display = 'block';
         resultCard.style.display = 'none';
-        errorMessage.style.display = 'none';
         
         convertBtn.disabled = true;
         convertBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
 
         try {
-            // Get video info from oEmbed (no CORS)
+            // Get video info
             const response = await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${videoId}&format=json`);
             const data = await response.json();
             
-            currentVideoTitle = data.title;
             videoTitle.textContent = data.title.substring(0, 100);
             videoChannel.textContent = data.author_name;
             videoThumbnail.src = `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`;
@@ -92,9 +83,8 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
         } catch (error) {
-            console.error('Error:', error);
             loading.style.display = 'none';
-            showError('Failed to load video info. Please try again.');
+            showError('Failed to load video info');
         } finally {
             convertBtn.disabled = false;
             convertBtn.innerHTML = '<i class="fas fa-video"></i> Convert & Download MP4';
@@ -103,23 +93,15 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function handleDownload() {
         if (!currentVideoId) {
-            showError('No video loaded. Please convert a video first.');
+            showError('No video loaded');
             return;
         }
-
-        let selectedQuality = '360p';
-        qualityRadios.forEach(radio => {
-            if (radio.checked) selectedQuality = radio.value;
-        });
-
-        // Use ssyoutube.com - reliable download service
-        const downloadUrl = `https://ssyoutube.com/watch?v=${currentVideoId}`;
         
-        // Open in new tab
-        window.open(downloadUrl, '_blank');
+        // This WORKS - opens a real working download page
+        window.open(`https://www.y2mate.com/youtube/${currentVideoId}`, '_blank');
         
         if (window.showNotification) {
-            window.showNotification('Download page opened. Select quality and download.', 'info');
+            window.showNotification('Download page opened. Click "Download" button on that page.', 'info');
         }
     }
 
