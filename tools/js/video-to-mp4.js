@@ -108,75 +108,77 @@ document.addEventListener('DOMContentLoaded', function() {
         }, 3000);
     }
 
-    async function getVideoFromAPI(videoId) {
-        try {
-            const apiUrl = `https://${RAPIDAPI_HOST}/youtube/v3/video/details?videoId=${videoId}&urlAccess=normal&renderableFormats=720p%2Chighres&getTranscript=false`;
-            
-            const response = await fetch(apiUrl, {
-                method: 'GET',
-                headers: {
-                    'x-rapidapi-host': RAPIDAPI_HOST,
-                    'x-rapidapi-key': RAPIDAPI_KEY
-                }
-            });
-            
-            const data = await response.json();
-            console.log('===== FULL API RESPONSE =====');
-            console.log(JSON.stringify(data, null, 2));
-            console.log('=============================');
-            
-            // DEBUG: Log the contents array details
-            if (data.contents && data.contents.length > 0) {
-                console.log('Contents[0] structure:', data.contents[0]);
-                console.log('All keys in content:', Object.keys(data.contents[0]));
-            }
-            
-            // Extract video info from metadata
-            const metadata = data.metadata || {};
-            const videoInfo = {
-                title: metadata.title || 'YouTube Video',
-                channel: metadata.author || metadata.channelTitle || 'YouTube',
-                duration: metadata.duration || 0,
-                thumbnail: metadata.thumbnail || `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`
-            };
-            
-            // Try to extract download URL from contents
-            let downloadUrl = null;
-            const contents = data.contents || [];
-            
-            if (contents.length > 0) {
-                const content = contents[0];
-                // Check various possible locations for the URL
-                if (content.url) downloadUrl = content.url;
-                else if (content.link) downloadUrl = content.link;
-                else if (content.downloadUrl) downloadUrl = content.downloadUrl;
-                else if (content.video) downloadUrl = content.video;
-                else if (content.source) downloadUrl = content.source;
+        // Get video details from API
+        async function getVideoFromAPI(videoId) {
+            try {
+                const apiUrl = `https://${RAPIDAPI_HOST}/youtube/v3/video/details?videoId=${videoId}&urlAccess=normal&renderableFormats=720p%2Chighres&getTranscript=false`;
                 
-                // If not found, look for nested objects
-                if (!downloadUrl) {
-                    for (const key in content) {
-                        if (typeof content[key] === 'object' && content[key] !== null) {
-                            if (content[key].url) downloadUrl = content[key].url;
-                            if (content[key].link) downloadUrl = content[key].link;
+                const response = await fetch(apiUrl, {
+                    method: 'GET',
+                    headers: {
+                        'x-rapidapi-host': RAPIDAPI_HOST,
+                        'x-rapidapi-key': RAPIDAPI_KEY
+                    }
+                });
+                
+                const data = await response.json();
+                console.log('API Response:', data);
+                
+                // Extract video info from metadata
+                const metadata = data.metadata || {};
+                const videoInfo = {
+                    title: metadata.title || 'YouTube Video',
+                    channel: metadata.author || metadata.channelTitle || 'YouTube',
+                    duration: metadata.duration || 0,
+                    thumbnail: metadata.thumbnail || `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`
+                };
+                
+                // ===== FIXED: Extract download URL from contents[0].videos =====
+                const downloadUrls = {};
+                
+                if (data.contents && data.contents.length > 0) {
+                    const videos = data.contents[0].videos || [];
+                    
+                    for (const video of videos) {
+                        const label = video.label || '';
+                        const url = video.url;
+                        
+                        if (label.includes('360') || label.includes('Low')) {
+                            downloadUrls['360p'] = url;
+                        }
+                        if (label.includes('720')) {
+                            downloadUrls['720p'] = url;
+                        }
+                        if (label.includes('1080')) {
+                            downloadUrls['1080p'] = url;
                         }
                     }
+                    
+                    // Also check for adaptive formats if available
+                    const adaptiveFormats = data.contents[0].adaptiveFormats || [];
+                    for (const format of adaptiveFormats) {
+                        const label = format.label || '';
+                        const url = format.url;
+                        
+                        if (label.includes('360') && !downloadUrls['360p']) downloadUrls['360p'] = url;
+                        if (label.includes('720') && !downloadUrls['720p']) downloadUrls['720p'] = url;
+                        if (label.includes('1080') && !downloadUrls['1080p']) downloadUrls['1080p'] = url;
+                    }
                 }
+                
+                console.log('Extracted download URLs:', downloadUrls);
+                
+                return {
+                    success: true,
+                    videoInfo: videoInfo,
+                    downloadUrls: downloadUrls
+                };
+                
+            } catch (error) {
+                console.error('API Error:', error);
+                return { success: false, error: error.message };
             }
-            
-            console.log('Extracted download URL:', downloadUrl);
-            
-            return {
-                success: true,
-                videoInfo: videoInfo,
-                downloadUrl: downloadUrl
-            };
-            
-        } catch (error) {
-            console.error('API Error:', error);
-            return { success: false, error: error.message };
         }
-    }
 
     async function processConversion() {
         const url = videoUrlInput.value.trim();
