@@ -1,4 +1,4 @@
-// ===== YOUTUBE TO MP4 CONVERTER - WITH CLOUDFLARE WORKER PROXY =====
+// ===== YOUTUBE TO MP4 CONVERTER - COMPLETE WORKING VERSION =====
 
 document.addEventListener('DOMContentLoaded', function() {
     console.log('YouTube to MP4 Converter loaded');
@@ -49,13 +49,14 @@ document.addEventListener('DOMContentLoaded', function() {
         errorMessage.style.display = 'block';
         loading.style.display = 'none';
         resultCard.style.display = 'none';
-        setTimeout(() => {
+        setTimeout(function() {
             errorMessage.style.display = 'none';
         }, 5000);
     }
 
-    function showNotification(message, type = 'info') {
-        let notification = document.getElementById('globalNotification');
+    function showNotification(message, type) {
+        type = type || 'info';
+        var notification = document.getElementById('globalNotification');
         if (!notification) {
             notification = document.createElement('div');
             notification.id = 'globalNotification';
@@ -63,7 +64,7 @@ document.addEventListener('DOMContentLoaded', function() {
             document.body.appendChild(notification);
             
             if (!document.getElementById('notificationStyle')) {
-                const style = document.createElement('style');
+                var style = document.createElement('style');
                 style.id = 'notificationStyle';
                 style.textContent = `
                     .global-notification {
@@ -97,15 +98,21 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         }
         
-        let icon = 'fa-info-circle';
+        var icon = 'fa-info-circle';
         if (type === 'success') icon = 'fa-check-circle';
         if (type === 'error') icon = 'fa-exclamation-circle';
         if (type === 'warning') icon = 'fa-exclamation-triangle';
         
         notification.innerHTML = '<i class="fas ' + icon + '"></i><span>' + message + '</span>';
         notification.className = 'global-notification ' + type;
-        setTimeout(() => { notification.classList.add('show'); }, 10);
-        setTimeout(() => { notification.classList.remove('show'); }, 3000);
+        
+        setTimeout(function() {
+            notification.classList.add('show');
+        }, 10);
+        
+        setTimeout(function() {
+            notification.classList.remove('show');
+        }, 3000);
     }
 
     function formatDuration(seconds) {
@@ -117,9 +124,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
     async function getVideoInfo(videoId) {
         try {
-            const apiUrl = 'https://' + RAPIDAPI_HOST + '/youtube/v3/video/details?videoId=' + videoId + '&urlAccess=normal&renderableFormats=720p%2Chighres&getTranscript=false';
+            var apiUrl = 'https://' + RAPIDAPI_HOST + '/youtube/v3/video/details?videoId=' + videoId + '&urlAccess=normal&renderableFormats=720p%2Chighres&getTranscript=false';
             
-            const response = await fetch(apiUrl, {
+            var response = await fetch(apiUrl, {
                 method: 'GET',
                 headers: {
                     'x-rapidapi-host': RAPIDAPI_HOST,
@@ -127,29 +134,16 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             });
             
-            const data = await response.json();
+            var data = await response.json();
             console.log('API Response:', data);
             
-            const metadata = data.metadata || {};
-            
-            const downloadLinks = {};
-            if (data.contents && data.contents.length > 0 && data.contents[0].videos) {
-                const videos = data.contents[0].videos;
-                for (let i = 0; i < videos.length; i++) {
-                    const label = videos[i].label || '';
-                    const url = videos[i].url;
-                    if (label.includes('360')) downloadLinks['360p'] = url;
-                    if (label.includes('720')) downloadLinks['720p'] = url;
-                    if (label.includes('1080')) downloadLinks['1080p'] = url;
-                }
-            }
+            var metadata = data.metadata || {};
             
             return {
                 title: metadata.title || 'YouTube Video',
                 channel: metadata.author || 'YouTube',
                 duration: metadata.duration || 0,
-                thumbnail: metadata.thumbnail || 'https://img.youtube.com/vi/' + videoId + '/maxresdefault.jpg',
-                downloadLinks: downloadLinks
+                thumbnail: metadata.thumbnail || 'https://img.youtube.com/vi/' + videoId + '/maxresdefault.jpg'
             };
             
         } catch (error) {
@@ -159,7 +153,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     async function processConversion() {
-        const url = videoUrlInput.value.trim();
+        var url = videoUrlInput.value.trim();
 
         if (!url) {
             showError('Please enter a YouTube URL');
@@ -177,7 +171,7 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        const videoId = extractVideoId(url);
+        var videoId = extractVideoId(url);
         currentVideoId = videoId;
 
         loading.style.display = 'block';
@@ -187,15 +181,15 @@ document.addEventListener('DOMContentLoaded', function() {
         convertBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
 
         try {
-            const videoInfo = await getVideoInfo(videoId);
+            var videoInfo = await getVideoInfo(videoId);
             
             if (videoInfo) {
                 currentVideoTitle = videoInfo.title;
-                window.currentDownloadLinks = videoInfo.downloadLinks;
                 
                 videoTitle.textContent = videoInfo.title.substring(0, 100);
                 videoChannel.textContent = videoInfo.channel;
                 videoThumbnail.src = videoInfo.thumbnail;
+                
                 if (videoInfo.duration) {
                     videoDuration.textContent = 'Duration: ' + formatDuration(videoInfo.duration);
                 }
@@ -231,14 +225,14 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-        async function handleDownload() {
+    async function handleDownload() {
         if (!currentVideoId) {
             showError('No video loaded. Please convert a video first.');
             return;
         }
 
-        let selectedQuality = '360p';
-        for (let i = 0; i < qualityRadios.length; i++) {
+        var selectedQuality = '360p';
+        for (var i = 0; i < qualityRadios.length; i++) {
             if (qualityRadios[i].checked) {
                 selectedQuality = qualityRadios[i].value;
                 break;
@@ -250,9 +244,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
         try {
             // Get fresh download URL from RapidAPI
-            const apiUrl = 'https://' + RAPIDAPI_HOST + '/youtube/v3/video/details?videoId=' + currentVideoId + '&urlAccess=normal&renderableFormats=720p%2Chighres&getTranscript=false';
+            var apiUrl = 'https://' + RAPIDAPI_HOST + '/youtube/v3/video/details?videoId=' + currentVideoId + '&urlAccess=normal&renderableFormats=720p%2Chighres&getTranscript=false';
             
-            const response = await fetch(apiUrl, {
+            var response = await fetch(apiUrl, {
                 method: 'GET',
                 headers: {
                     'x-rapidapi-host': RAPIDAPI_HOST,
@@ -260,33 +254,43 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             });
             
-            const data = await response.json();
+            var data = await response.json();
             
-            let videoUrl = null;
+            var videoUrl = null;
             
             if (data.contents && data.contents.length > 0 && data.contents[0].videos) {
-                const videos = data.contents[0].videos;
-                for (let i = 0; i < videos.length; i++) {
-                    const label = videos[i].label || '';
-                    if (selectedQuality === '360p' && label.includes('360')) videoUrl = videos[i].url;
-                    if (selectedQuality === '720p' && label.includes('720')) videoUrl = videos[i].url;
-                    if (selectedQuality === '1080p' && label.includes('1080')) videoUrl = videos[i].url;
+                var videos = data.contents[0].videos;
+                for (var i = 0; i < videos.length; i++) {
+                    var label = videos[i].label || '';
+                    if (selectedQuality === '360p' && (label.includes('360') || label.includes('Low'))) {
+                        videoUrl = videos[i].url;
+                        break;
+                    }
+                    if (selectedQuality === '720p' && label.includes('720')) {
+                        videoUrl = videos[i].url;
+                        break;
+                    }
+                    if (selectedQuality === '1080p' && label.includes('1080')) {
+                        videoUrl = videos[i].url;
+                        break;
+                    }
                 }
             }
             
             if (videoUrl) {
-                let baseFilename = (currentVideoTitle || 'youtube-video').replace(/[^a-z0-9]/gi, '_').substring(0, 50);
-                const filename = baseFilename + '_' + selectedQuality + '.mp4';
+                var baseFilename = (currentVideoTitle || 'youtube-video').replace(/[^a-z0-9]/gi, '_').substring(0, 50);
+                var filename = baseFilename + '_' + selectedQuality + '.mp4';
                 
-                // Use your Cloudflare Worker as proxy
-                const proxyUrl = WORKER_URL + '?url=' + encodeURIComponent(videoUrl) + '&filename=' + encodeURIComponent(filename);
+                // Use Cloudflare Worker as proxy
+                var proxyUrl = WORKER_URL + '?url=' + encodeURIComponent(videoUrl) + '&filename=' + encodeURIComponent(filename);
                 
-                console.log('Downloading from proxy:', proxyUrl);
+                console.log('Proxy URL:', proxyUrl);
                 
-                // Create download link
-                const link = document.createElement('a');
+                // Create download link and click it
+                var link = document.createElement('a');
                 link.href = proxyUrl;
                 link.download = filename;
+                link.target = '_blank';
                 document.body.appendChild(link);
                 link.click();
                 document.body.removeChild(link);
@@ -303,4 +307,34 @@ document.addEventListener('DOMContentLoaded', function() {
             downloadBtn.innerHTML = '<i class="fas fa-download"></i> Download MP4';
         }
     }
+
+    function updateFileSize() {
+        if (resultCard.style.display === 'block') {
+            var selectedQuality = '360p';
+            for (var i = 0; i < qualityRadios.length; i++) {
+                if (qualityRadios[i].checked) {
+                    selectedQuality = qualityRadios[i].value;
+                    break;
+                }
+            }
+            
+            var sizePerMin = selectedQuality === '360p' ? 1.5 : (selectedQuality === '720p' ? 5 : 10);
+            var estSizeMB = (3 * sizePerMin).toFixed(1);
+            fileSize.textContent = 'Estimated size: ~' + estSizeMB + ' MB (' + selectedQuality + ')';
+        }
+    }
+
+    // Event listeners
+    convertBtn.addEventListener('click', processConversion);
+    downloadBtn.addEventListener('click', handleDownload);
+    
+    for (var i = 0; i < qualityRadios.length; i++) {
+        qualityRadios[i].addEventListener('change', updateFileSize);
+    }
+    
+    videoUrlInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            processConversion();
+        }
+    });
 });
