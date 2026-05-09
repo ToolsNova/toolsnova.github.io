@@ -231,7 +231,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-     async function handleDownload() {
+        async function handleDownload() {
         if (!currentVideoId) {
             showError('No video loaded. Please convert a video first.');
             return;
@@ -246,27 +246,58 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         downloadBtn.disabled = true;
-        downloadBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Opening download page...';
+        downloadBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Getting video...';
 
         try {
-            // Quality mapping for different services
-            const qualityParam = {
-                '360p': '18',
-                '720p': '22', 
-                '1080p': '37'
-            };
-            const itag = qualityParam[selectedQuality] || '18';
+            // Get fresh download URL from RapidAPI
+            const apiUrl = 'https://' + RAPIDAPI_HOST + '/youtube/v3/video/details?videoId=' + currentVideoId + '&urlAccess=normal&renderableFormats=720p%2Chighres&getTranscript=false';
             
-            // Use savefrom.net - reliable and works
-            const downloadUrl = 'https://en.savefrom.net/1/?url=https://www.youtube.com/watch?v=' + currentVideoId + '&utm_source=site&utm_medium=site&utm_campaign=' + itag;
+            const response = await fetch(apiUrl, {
+                method: 'GET',
+                headers: {
+                    'x-rapidapi-host': RAPIDAPI_HOST,
+                    'x-rapidapi-key': RAPIDAPI_KEY
+                }
+            });
             
-            // Open in new tab
-            window.open(downloadUrl, '_blank');
-            showNotification('Download page opened. Click the download button on that page.', 'info');
+            const data = await response.json();
             
+            let videoUrl = null;
+            
+            if (data.contents && data.contents.length > 0 && data.contents[0].videos) {
+                const videos = data.contents[0].videos;
+                for (let i = 0; i < videos.length; i++) {
+                    const label = videos[i].label || '';
+                    if (selectedQuality === '360p' && label.includes('360')) videoUrl = videos[i].url;
+                    if (selectedQuality === '720p' && label.includes('720')) videoUrl = videos[i].url;
+                    if (selectedQuality === '1080p' && label.includes('1080')) videoUrl = videos[i].url;
+                }
+            }
+            
+            if (videoUrl) {
+                let baseFilename = (currentVideoTitle || 'youtube-video').replace(/[^a-z0-9]/gi, '_').substring(0, 50);
+                const filename = baseFilename + '_' + selectedQuality + '.mp4';
+                
+                // Use your Cloudflare Worker as proxy
+                const proxyUrl = WORKER_URL + '?url=' + encodeURIComponent(videoUrl) + '&filename=' + encodeURIComponent(filename);
+                
+                console.log('Downloading from proxy:', proxyUrl);
+                
+                // Create download link
+                const link = document.createElement('a');
+                link.href = proxyUrl;
+                link.download = filename;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                
+                showNotification('Download started!', 'success');
+            } else {
+                showError('No download link found for ' + selectedQuality);
+            }
         } catch (error) {
             console.error('Download error:', error);
-            showError('Failed to open download page. Please try again.');
+            showError('Failed to get download link. Please try again.');
         } finally {
             downloadBtn.disabled = false;
             downloadBtn.innerHTML = '<i class="fas fa-download"></i> Download MP4';
